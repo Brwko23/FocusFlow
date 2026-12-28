@@ -2,6 +2,7 @@ import {
     watchAuth,
     signUpUser,
     signInUser,
+    resetPasswordUser,
     signOutUser,
     saveUserFocusState,
     loadUserFocusState
@@ -188,17 +189,19 @@ function setupAuth() {
     const form = document.getElementById("authForm");
     const loginBtn = document.getElementById("loginBtn");
     const signupBtn = document.getElementById("signupBtn");
+    const forgotBtn = document.getElementById("forgotPasswordBtn");
     const emailInput = document.getElementById("authEmail");
     const passwordInput = document.getElementById("authPassword");
 
     const setBusy = (busy) => {
         if (loginBtn) loginBtn.disabled = busy;
         if (signupBtn) signupBtn.disabled = busy;
+        if (forgotBtn) forgotBtn.disabled = busy;
     };
 
     const handleAuthAction = async (mode) => {
-        const email = emailInput.value.trim();
-        const password = passwordInput.value;
+        const email = emailInput?.value.trim() || "";
+        const password = passwordInput?.value || "";
 
         if (!email || password.length < 6) {
             setAuthMessage("Geli email sax ah iyo password ugu yaraan 6 xaraf ah.", true);
@@ -244,6 +247,24 @@ function setupAuth() {
     });
 
     signupBtn?.addEventListener("click", () => handleAuthAction("signup"));
+
+    forgotBtn?.addEventListener("click", async () => {
+        const email = emailInput?.value.trim() || "";
+        if (!email) {
+            setAuthMessage("Marka hore geli email-kaaga, kadib riix Forgot password.", true);
+            return;
+        }
+        setBusy(true);
+        setAuthMessage("Sending reset email...");
+        try {
+            await resetPasswordUser(email);
+            setAuthMessage("Link-ga beddelka password-ka waa loo diray email-kaaga.");
+        } catch (err) {
+            setAuthMessage(err?.message || "Ma suurtagelin in la diro reset email.", true);
+        } finally {
+            setBusy(false);
+        }
+    });
 
     document.getElementById("logoutBtn")?.addEventListener("click", async () => {
         clearTimeout(saveTimer);
@@ -615,4 +636,5 @@ function escapeHtml(str) {
 }
 
 init();
+
 

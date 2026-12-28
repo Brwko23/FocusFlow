@@ -3,6 +3,7 @@ import {
     getAuth,
     createUserWithEmailAndPassword,
     signInWithEmailAndPassword,
+    sendPasswordResetEmail,
     signOut,
     onAuthStateChanged
 } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
@@ -34,6 +35,9 @@ export const signUpUser = (email, password) =>
 export const signInUser = (email, password) =>
     signInWithEmailAndPassword(auth, email, password);
 
+export const resetPasswordUser = (email) =>
+    sendPasswordResetEmail(auth, email);
+
 export const signOutUser = () => signOut(auth);
 
 export const watchAuth = (callback) => onAuthStateChanged(auth, callback);
@@ -48,3 +52,4 @@ export async function loadUserFocusState(uid) {
     const snap = await getDoc(ref);
     return snap.exists() ? snap.data() : null;
 }
+
