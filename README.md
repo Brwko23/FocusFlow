@@ -1,25 +1,33 @@
-# FocusFlow
+# FocusFlow — Daily Planner & Habit Studio
 
-A calm, mobile-first daily planner, habit tracker, and personal coach built with vanilla HTML, CSS, and JavaScript.
+> **Status:** Work in Progress (WIP) — UI redesign (Pink & Violet), Firebase Auth/Firestore integration, and local demo fallback are in place, with auth/tab verification still ongoing.
 
-## Features
-- **Home Overview:** Daily greeting, date header, progress bar, and quick task/habit/goal counts.
-- **My Day:** Create tasks with category and priority, filter (`All`, `To do`, `Done`), search, complete, and delete.
-- **Habits & Goals:** Track daily habits and keep a list of larger goals.
-- **Insights & Settings:** View completion rates, update display name, or reset demo data.
-- **FocusFlow Coach:** Lightweight local helper with quick prompts for focus and overwhelm.
-- **Profile Photo Upload:** Upload and persist a profile avatar locally in the browser using `localStorage`.
-
-## Visual Direction
-- Warm ivory background (`#FAF6F1`) with soft white cards (`#FFFFFF`)
-- Champagne gold accents (`#C69C6D`, `#A67C52`) paired with blush rose highlights (`#E8C5C0`)
-- `Playfair Display` headings paired with `DM Sans` body typography
+FocusFlow is a mobile-first daily planner, habit tracker, goal board, and quick coach web app built with HTML, CSS, and vanilla JavaScript modules.
 
 ## Project Structure
-```text
-focusflow/
-├── index.html
-├── style.css
-├── app.js
-├── .gitignore
-└── README.md
+
+- `index.html` — Auth gate (`#authGate`), main app shell (`#appShell`), tabs (`Home`, `My Day`, `Goals`, `Insights`, `Coach`), and module entry point.
+- `style.css` — Pink & Violet visual theme, centered auth card, responsive layout, and navigation styling.
+- `firebase.js` — Modular Firebase SDK v11 initialization (`focusflow-da66f`), Email/Password auth helpers, and Firestore state sync.
+- `app.js` — Application state, tab switching, UI rendering, Firestore persistence with `localStorage` caching, and local demo fallback.
+
+## Firebase & Firestore Setup
+
+- **Project ID:** `focusflow-da66f`
+- **Database:** Cloud Firestore `(default)` (`eur3`)
+- **Data Path:** `users/{userId}/focusflow/state`
+- **Auth Method:** Email/Password (avoid/disable passwordless email-link sign-in)
+
+### Firestore Security Rules
+
+```javascript
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{userId}/{document=**} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+    }
+  }
+}
+
+
