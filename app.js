@@ -1,3 +1,12 @@
+import {
+    watchAuth,
+    signUpUser,
+    signInUser,
+    signOutUser,
+    saveUserFocusState,
+    loadUserFocusState
+} from "./firebase.js";
+
 const STORAGE_KEY = "focusflow_state_v1";
 
 const defaultState = {
@@ -17,36 +26,241 @@ const defaultState = {
     ]
 };
 
-let state = loadState();
+let currentUser = null;
+let demoUser = null;
+let state = loadLocalState();
 let currentFilter = "all";
 let searchQuery = "";
+let saveTimer = null;
 
-function loadState() {
+function loadLocalState() {
     try {
         const saved = localStorage.getItem(STORAGE_KEY);
-        return saved ? { ...defaultState, ...JSON.parse(saved) } : structuredClone(defaultState);
+        return saved ? normalizeState(JSON.parse(saved)) : structuredClone(defaultState);
     } catch {
         return structuredClone(defaultState);
     }
 }
 
-function saveState() {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+function saveLocalState() {
+    try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch {
+        // Ignore storage quota errors
+    }
+}
+
+function normalizeState(raw) {
+    const base = structuredClone(defaultState);
+    if (!raw || typeof raw !== "object") return base;
+    return {
+        displayName: typeof raw.displayName === "string" && raw.displayName.trim()
+            ? raw.displayName.trim()
+            : base.displayName,
+        profilePhoto: typeof raw.profilePhoto === "string" ? raw.profilePhoto : "",
+        tasks: Array.isArray(raw.tasks) ? raw.tasks : base.tasks,
+        habits: Array.isArray(raw.habits) ? raw.habits : base.habits,
+        goals: Array.isArray(raw.goals) ? raw.goals : base.goals
+    };
+}
+
+function setSyncStatus(text) {
+    const el = document.getElementById("syncStatus");
+    if (el) el.textContent = text;
+}
+
+function setAuthMessage(text, isError = false) {
+    const el = document.getElementById("authMessage");
+    if (!el) return;
+    el.textContent = text;
+    el.classList.toggle("error", isError);
+}
+
+function showAppShell(userLabel, syncLabel) {
+    document.getElementById("authGate")?.classList.add("hidden");
+    document.getElementById("appShell")?.classList.remove("hidden");
+    const emailLabel = document.getElementById("accountEmailLabel");
+    if (emailLabel) emailLabel.textContent = userLabel;
+    setSyncStatus(syncLabel);
+    switchTab("home");
+}
+
+function showAuthGate(message = "", isError = false) {
+    document.getElementById("appShell")?.classList.add("hidden");
+    document.getElementById("authGate")?.classList.remove("hidden");
+    setAuthMessage(message, isError);
+}
+
+function enterDemoSession(email) {
+    const safeTag = btoa(unescape(encodeURIComponent(email))).replace(/[^a-zA-Z0-9]/g, "").slice(0, 12) || "guest";
+    demoUser = { uid: `demo-${safeTag}`, email, isDemo: true };
+    currentUser = demoUser;
+    state = loadLocalState();
+    showAppShell(`${email} (Local Demo)`, "Local only");
+    renderAll();
+}
+
+async function persistState(immediate = false) {
+    saveLocalState();
+
+    if (!currentUser || currentUser.isDemo) {
+        setSyncStatus("Local only");
+        return;
+    }
+
+    clearTimeout(saveTimer);
+
+    const runSave = async () => {
+        setSyncStatus("Saving...");
+        try {
+            await saveUserFocusState(currentUser.uid, {
+                displayName: state.displayName,
+                profilePhoto: state.profilePhoto,
+                tasks: state.tasks,
+                habits: state.habits,
+                goals: state.goals
+            });
+            setSyncStatus("Synced");
+        } catch (err) {
+            console.error(err);
+            setSyncStatus("Sync error");
+        }
+    };
+
+    if (immediate) {
+        await runSave();
+    } else {
+        saveTimer = setTimeout(runSave, 350);
+    }
 }
 
 function init() {
     setHeaderDate();
+    setupAuth();
     setupTabs();
     setupProfilePhoto();
     setupForms();
     setupSearchAndFilters();
     setupCoach();
     renderAll();
+
+    watchAuth(async (user) => {
+        if (user) {
+            demoUser = null;
+            currentUser = user;
+            showAppShell(user.email || "Signed-in user", "Loading...");
+
+            try {
+                const remote = await loadUserFocusState(user.uid);
+                if (remote) {
+                    state = normalizeState(remote);
+                    saveLocalState();
+                    setSyncStatus("Synced");
+                } else {
+                    state = loadLocalState();
+                    await persistState(true);
+                }
+            } catch (err) {
+                console.error(err);
+                state = loadLocalState();
+                setSyncStatus("Offline / error");
+            }
+
+            renderAll();
+            return;
+        }
+
+        if (demoUser) {
+            currentUser = demoUser;
+            showAppShell(`${demoUser.email} (Local Demo)`, "Local only");
+            renderAll();
+            return;
+        }
+
+        currentUser = null;
+        state = loadLocalState();
+        renderAll();
+        showAuthGate("");
+    });
+}
+
+function setupAuth() {
+    const form = document.getElementById("authForm");
+    const loginBtn = document.getElementById("loginBtn");
+    const signupBtn = document.getElementById("signupBtn");
+    const emailInput = document.getElementById("authEmail");
+    const passwordInput = document.getElementById("authPassword");
+
+    const setBusy = (busy) => {
+        if (loginBtn) loginBtn.disabled = busy;
+        if (signupBtn) signupBtn.disabled = busy;
+    };
+
+    const handleAuthAction = async (mode) => {
+        const email = emailInput.value.trim();
+        const password = passwordInput.value;
+
+        if (!email || password.length < 6) {
+            setAuthMessage("Geli email sax ah iyo password ugu yaraan 6 xaraf ah.", true);
+            return;
+        }
+
+        setBusy(true);
+        setAuthMessage(mode === "signup" ? "Creating account..." : "Signing in...");
+
+        try {
+            if (mode === "signup") {
+                await signUpUser(email, password);
+                setAuthMessage("Akoonka waa la sameeyay!");
+            } else {
+                await signInUser(email, password);
+                setAuthMessage("");
+            }
+        } catch (err) {
+            const code = err?.code || "";
+            if (code === "auth/operation-not-allowed") {
+                enterDemoSession(email);
+                setSyncStatus("Demo (Auth off)");
+                return;
+            }
+            if (code === "auth/email-already-in-use") {
+                setAuthMessage("Email-kan akoon ayaa hore ugu leh. Isticmaal Sign In.", true);
+            } else if (code === "auth/user-not-found" || code === "auth/invalid-credential") {
+                setAuthMessage("Akoonkan lama helin ama password-ku waa khalad — riix Create Account.", true);
+            } else if (code === "auth/network-request-failed") {
+                enterDemoSession(email);
+                setSyncStatus("Offline demo");
+            } else {
+                setAuthMessage(err?.message || "Qalad ayaa dhacay.", true);
+            }
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    form?.addEventListener("submit", (e) => {
+        e.preventDefault();
+        handleAuthAction("login");
+    });
+
+    signupBtn?.addEventListener("click", () => handleAuthAction("signup"));
+
+    document.getElementById("logoutBtn")?.addEventListener("click", async () => {
+        clearTimeout(saveTimer);
+        if (demoUser) {
+            demoUser = null;
+            currentUser = null;
+            showAuthGate("");
+            return;
+        }
+        await signOutUser();
+    });
 }
 
 function setHeaderDate() {
     const now = new Date();
     const dateEl = document.getElementById("todayDate");
+    if (!dateEl) return;
     dateEl.textContent = now.toLocaleDateString("en-US", {
         weekday: "long",
         month: "long",
@@ -83,14 +297,14 @@ function switchTab(tabName) {
 
 function setupProfilePhoto() {
     const uploadInput = document.getElementById("profileUpload");
-    uploadInput.addEventListener("change", (e) => {
+    uploadInput?.addEventListener("change", (e) => {
         const file = e.target.files?.[0];
         if (!file) return;
         const reader = new FileReader();
         reader.onload = () => {
             state.profilePhoto = reader.result;
-            saveState();
             renderProfile();
+            persistState(true);
         };
         reader.readAsDataURL(file);
     });
@@ -103,22 +317,24 @@ function renderProfile() {
     const nameInput = document.getElementById("displayNameInput");
 
     const name = (state.displayName || "Barwaqo").trim();
-    greeting.textContent = `${getGreeting()}, ${name}`;
-    fallback.textContent = name.charAt(0).toUpperCase();
+    if (greeting) greeting.textContent = `${getGreeting()}, ${name}`;
+    if (fallback) fallback.textContent = name.charAt(0).toUpperCase();
     if (nameInput) nameInput.value = name;
 
-    if (state.profilePhoto) {
-        img.src = state.profilePhoto;
-        img.classList.remove("hidden");
-        fallback.classList.add("hidden");
-    } else {
-        img.classList.add("hidden");
-        fallback.classList.remove("hidden");
+    if (img && fallback) {
+        if (state.profilePhoto) {
+            img.src = state.profilePhoto;
+            img.classList.remove("hidden");
+            fallback.classList.add("hidden");
+        } else {
+            img.classList.add("hidden");
+            fallback.classList.remove("hidden");
+        }
     }
 }
 
 function setupForms() {
-    document.getElementById("taskForm").addEventListener("submit", (e) => {
+    document.getElementById("taskForm")?.addEventListener("submit", (e) => {
         e.preventDefault();
         const input = document.getElementById("taskInput");
         const title = input.value.trim();
@@ -131,50 +347,50 @@ function setupForms() {
             done: false
         });
         input.value = "";
-        saveState();
         renderAll();
+        persistState();
     });
 
-    document.getElementById("habitForm").addEventListener("submit", (e) => {
+    document.getElementById("habitForm")?.addEventListener("submit", (e) => {
         e.preventDefault();
         const input = document.getElementById("habitInput");
         const title = input.value.trim();
         if (!title) return;
         state.habits.push({ id: Date.now(), title, done: false });
         input.value = "";
-        saveState();
         renderAll();
+        persistState();
     });
 
-    document.getElementById("goalForm").addEventListener("submit", (e) => {
+    document.getElementById("goalForm")?.addEventListener("submit", (e) => {
         e.preventDefault();
         const input = document.getElementById("goalInput");
         const title = input.value.trim();
         if (!title) return;
         state.goals.push({ id: Date.now(), title });
         input.value = "";
-        saveState();
         renderAll();
+        persistState();
     });
 
-    document.getElementById("nameForm").addEventListener("submit", (e) => {
+    document.getElementById("nameForm")?.addEventListener("submit", (e) => {
         e.preventDefault();
         const val = document.getElementById("displayNameInput").value.trim();
         if (!val) return;
         state.displayName = val;
-        saveState();
         renderProfile();
+        persistState(true);
     });
 
-    document.getElementById("clearDataBtn").addEventListener("click", () => {
+    document.getElementById("clearDataBtn")?.addEventListener("click", () => {
         state = structuredClone(defaultState);
-        saveState();
         renderAll();
+        persistState(true);
     });
 }
 
 function setupSearchAndFilters() {
-    document.getElementById("taskSearch").addEventListener("input", (e) => {
+    document.getElementById("taskSearch")?.addEventListener("input", (e) => {
         searchQuery = e.target.value.toLowerCase();
         renderTasks();
     });
@@ -221,6 +437,7 @@ function renderStatsAndProgress() {
 
 function renderHomePreview() {
     const container = document.getElementById("homeTasksPreview");
+    if (!container) return;
     const pending = state.tasks.filter((t) => !t.done).slice(0, 3);
     if (!pending.length) {
         container.innerHTML = `<p class="empty-state">All caught up for today.</p>`;
@@ -244,6 +461,7 @@ function renderHomePreview() {
 
 function renderTasks() {
     const container = document.getElementById("taskList");
+    if (!container) return;
     const filtered = state.tasks.filter((t) => {
         const matchesFilter =
             currentFilter === "all" ||
@@ -277,6 +495,7 @@ function renderTasks() {
 
 function renderHabits() {
     const container = document.getElementById("habitList");
+    if (!container) return;
     if (!state.habits.length) {
         container.innerHTML = `<p class="empty-state">Add one small daily habit to start.</p>`;
         return;
@@ -297,6 +516,7 @@ function renderHabits() {
 
 function renderGoals() {
     const container = document.getElementById("goalList");
+    if (!container) return;
     if (!state.goals.length) {
         container.innerHTML = `<p class="empty-state">No goals added yet.</p>`;
         return;
@@ -317,39 +537,39 @@ function renderGoals() {
 window.toggleTask = (id) => {
     const task = state.tasks.find((t) => t.id === id);
     if (task) task.done = !task.done;
-    saveState();
     renderAll();
+    persistState();
 };
 
 window.deleteTask = (id) => {
     state.tasks = state.tasks.filter((t) => t.id !== id);
-    saveState();
     renderAll();
+    persistState();
 };
 
 window.toggleHabit = (id) => {
     const habit = state.habits.find((h) => h.id === id);
     if (habit) habit.done = !habit.done;
-    saveState();
     renderAll();
+    persistState();
 };
 
 window.deleteHabit = (id) => {
     state.habits = state.habits.filter((h) => h.id !== id);
-    saveState();
     renderAll();
+    persistState();
 };
 
 window.deleteGoal = (id) => {
     state.goals = state.goals.filter((g) => g.id !== id);
-    saveState();
     renderAll();
+    persistState();
 };
 
 function setupCoach() {
     const form = document.getElementById("chatForm");
     const input = document.getElementById("chatInput");
-    form.addEventListener("submit", (e) => {
+    form?.addEventListener("submit", (e) => {
         e.preventDefault();
         const text = input.value.trim();
         if (!text) return;
@@ -364,6 +584,7 @@ function setupCoach() {
 
 function handleCoachMessage(text) {
     const box = document.getElementById("chatMessages");
+    if (!box) return;
     box.innerHTML += `<div class="msg user">${escapeHtml(text)}</div>`;
 
     const lower = text.toLowerCase();
@@ -394,3 +615,4 @@ function escapeHtml(str) {
 }
 
 init();
+

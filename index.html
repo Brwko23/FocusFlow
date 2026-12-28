@@ -14,7 +14,31 @@
 </head>
 
 <body>
-    <div class="app-shell">
+    <!-- Auth Gate (shown before login) -->
+    <section id="authGate" class="auth-gate">
+        <div class="auth-card">
+            <div class="brand auth-brand">
+                <span class="brand-dot"></span>
+                <h1>FocusFlow</h1>
+            </div>
+            <p class="auth-subtitle">Sign in or create an account to sync your tasks, habits, and goals securely.</p>
+
+            <form id="authForm" class="auth-form">
+                <input type="email" id="authEmail" placeholder="Email address" autocomplete="email" required />
+                <input type="password" id="authPassword" placeholder="Password (6+ characters)"
+                    autocomplete="current-password" minlength="6" required />
+                <div class="auth-actions">
+                    <button type="submit" id="loginBtn" class="btn-primary">Sign In</button>
+                    <button type="button" id="signupBtn" class="btn-gold">Create Account</button>
+                </div>
+            </form>
+
+            <p id="authMessage" class="auth-message" role="status"></p>
+        </div>
+    </section>
+
+    <!-- Main App (shown after login) -->
+    <div id="appShell" class="app-shell hidden">
         <!-- Top Header -->
         <header class="app-header">
             <div class="brand">
@@ -22,6 +46,7 @@
                 <h1>FocusFlow</h1>
             </div>
             <div class="profile-area">
+                <span id="syncStatus" class="sync-pill">Synced</span>
                 <label for="profileUpload" class="avatar-label" title="Change profile photo">
                     <img id="profilePreview" src="" alt="Profile" class="avatar-img hidden" />
                     <span id="avatarFallback" class="avatar-fallback">B</span>
@@ -172,14 +197,17 @@
                 </div>
 
                 <div class="panel">
-                    <h3>Profile Settings</h3>
+                    <h3>Profile & Account</h3>
                     <form id="nameForm" class="inline-form">
                         <input type="text" id="displayNameInput" placeholder="Your display name" />
                         <button type="submit" class="btn-primary">Save</button>
                     </form>
-                    <p class="helper-text">Tap your photo at the top right anytime to update your profile picture. All
-                        data stays safely in your browser.</p>
-                    <button id="clearDataBtn" class="btn-subtle danger">Reset all demo data</button>
+                    <p class="helper-text">Signed in as <strong id="accountEmailLabel">—</strong>. Your data syncs
+                        automatically to your private Firestore space.</p>
+                    <div class="account-actions">
+                        <button id="logoutBtn" type="button" class="btn-subtle">Sign out</button>
+                        <button id="clearDataBtn" type="button" class="btn-subtle danger">Reset demo data</button>
+                    </div>
                 </div>
             </section>
 
@@ -202,23 +230,4 @@
                     </div>
                     <form id="chatForm" class="inline-form">
                         <input type="text" id="chatInput" placeholder="Ask something simple..." required />
-                        <button type="submit" class="btn-gold">Send</button>
-                    </form>
-                </div>
-            </section>
-        </main>
-
-        <!-- Bottom Navigation -->
-        <nav class="bottom-nav">
-            <button class="nav-btn active" data-tab="home">Home</button>
-            <button class="nav-btn" data-tab="day">My Day</button>
-            <button class="nav-btn" data-tab="goals">Goals</button>
-            <button class="nav-btn" data-tab="insights">Insights</button>
-            <button class="nav-btn" data-tab="coach">Coach</button>
-        </nav>
-    </div>
-
-    <script src="app.js"></script>
-</body>
-
-</html>
+                        <button type
