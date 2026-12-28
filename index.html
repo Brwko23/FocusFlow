@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>FocusFlow — Daily Planner & Habit Studio</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+        href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap"
+        rel="stylesheet" />
+    <link rel="stylesheet" href="style.css" />
+</head>
+
+<body>
+    <div class="app-shell">
+        <!-- Top Header -->
+        <header class="app-header">
+            <div class="brand">
+                <span class="brand-dot"></span>
+                <h1>FocusFlow</h1>
+            </div>
+            <div class="profile-area">
+                <label for="profileUpload" class="avatar-label" title="Change profile photo">
+                    <img id="profilePreview" src="" alt="Profile" class="avatar-img hidden" />
+                    <span id="avatarFallback" class="avatar-fallback">B</span>
+                    <span class="avatar-edit-badge">+</span>
+                </label>
+                <input type="file" id="profileUpload" accept="image/*" hidden />
+            </div>
+        </header>
+
+        <!-- Main Views -->
+        <main class="app-main">
+            <!-- HOME TAB -->
+            <section id="tab-home" class="tab-view active">
+                <div class="greeting-card">
+                    <p class="date-label" id="todayDate"></p>
+                    <h2 id="greetingText">Good morning, Barwaqo</h2>
+                    <p class="subtext">Small, calm steps add up. What matters most today?</p>
+                    <div class="daily-progress">
+                        <div class="progress-meta">
+                            <span>Today's Progress</span>
+                            <strong id="progressPercent">0%</strong>
+                        </div>
+                        <div class="progress-track">
+                            <div class="progress-fill" id="progressBar"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <span class="stat-value" id="statTasksDone">0</span>
+                        <span class="stat-label">Tasks Done</span>
+                    </div>
+                    <div class="stat-card gold-tint">
+                        <span class="stat-value" id="statHabitsDone">0</span>
+                        <span class="stat-label">Habits Kept</span>
+                    </div>
+                    <div class="stat-card blush-tint">
+                        <span class="stat-value" id="statGoalsCount">0</span>
+                        <span class="stat-label">Active Goals</span>
+                    </div>
+                </div>
+
+                <div class="panel">
+                    <div class="panel-header">
+                        <h3>Up Next Today</h3>
+                        <button class="text-btn" data-jump="day">See all</button>
+                    </div>
+                    <div id="homeTasksPreview" class="list-stack"></div>
+                </div>
+
+                <div class="panel quote-panel">
+                    <p class="quote-text">“Stay gentle with yourself, and stay consistent with your goals.”</p>
+                    <span class="quote-note">FocusFlow Daily Reminder</span>
+                </div>
+            </section>
+
+            <!-- MY DAY TAB -->
+            <section id="tab-day" class="tab-view">
+                <div class="section-head">
+                    <h2>My Day</h2>
+                    <p>Plan your tasks without overloading yourself.</p>
+                </div>
+
+                <form id="taskForm" class="input-card">
+                    <input type="text" id="taskInput" placeholder="What do you want to finish today?" required />
+                    <div class="form-row">
+                        <select id="taskCategory">
+                            <option value="Work">Work</option>
+                            <option value="Study">Study</option>
+                            <option value="Personal">Personal</option>
+                            <option value="Health">Health</option>
+                        </select>
+                        <select id="taskPriority">
+                            <option value="High">High priority</option>
+                            <option value="Medium" selected>Normal</option>
+                            <option value="Low">When free</option>
+                        </select>
+                        <button type="submit" class="btn-primary">Add</button>
+                    </div>
+                </form>
+
+                <div class="toolbar">
+                    <input type="search" id="taskSearch" placeholder="Search tasks..." />
+                    <div class="filter-pills" id="taskFilters">
+                        <button class="pill active" data-filter="all">All</button>
+                        <button class="pill" data-filter="active">To do</button>
+                        <button class="pill" data-filter="done">Done</button>
+                    </div>
+                </div>
+
+                <div id="taskList" class="list-stack"></div>
+            </section>
+
+            <!-- HABITS & GOALS TAB -->
+            <section id="tab-goals" class="tab-view">
+                <div class="section-head">
+                    <h2>Habits & Goals</h2>
+                    <p>Keep your daily rituals simple and rewarding.</p>
+                </div>
+
+                <div class="panel">
+                    <div class="panel-header">
+                        <h3>Daily Habits</h3>
+                    </div>
+                    <form id="habitForm" class="inline-form">
+                        <input type="text" id="habitInput" placeholder="e.g., Drink water, Read 20 mins..." required />
+                        <button type="submit" class="btn-primary">Add</button>
+                    </form>
+                    <div id="habitList" class="list-stack"></div>
+                </div>
+
+                <div class="panel">
+                    <div class="panel-header">
+                        <h3>Big Goals</h3>
+                    </div>
+                    <form id="goalForm" class="inline-form">
+                        <input type="text" id="goalInput" placeholder="e.g., Finish final-year thesis" required />
+                        <button type="submit" class="btn-gold">Add</button>
+                    </form>
+                    <div id="goalList" class="list-stack"></div>
+                </div>
+            </section>
+
+            <!-- INSIGHTS TAB -->
+            <section id="tab-insights" class="tab-view">
+                <div class="section-head">
+                    <h2>Your Progress</h2>
+                    <p>A calm snapshot of how you're doing.</p>
+                </div>
+
+                <div class="panel">
+                    <h3>Weekly Summary</h3>
+                    <div class="insight-rows">
+                        <div class="insight-row">
+                            <span>Task Completion Rate</span>
+                            <strong id="insightTaskRate">0%</strong>
+                        </div>
+                        <div class="insight-row">
+                            <span>Habits Completed Today</span>
+                            <strong id="insightHabitRate">0%</strong>
+                        </div>
+                        <div class="insight-row">
+                            <span>Total Active Goals</span>
+                            <strong id="insightGoalCount">0</strong>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="panel">
+                    <h3>Profile Settings</h3>
+                    <form id="nameForm" class="inline-form">
+                        <input type="text" id="displayNameInput" placeholder="Your display name" />
+                        <button type="submit" class="btn-primary">Save</button>
+                    </form>
+                    <p class="helper-text">Tap your photo at the top right anytime to update your profile picture. All
+                        data stays safely in your browser.</p>
+                    <button id="clearDataBtn" class="btn-subtle danger">Reset all demo data</button>
+                </div>
+            </section>
+
+            <!-- COACH TAB -->
+            <section id="tab-coach" class="tab-view">
+                <div class="section-head">
+                    <h2>FocusFlow Coach</h2>
+                    <p>Ask for a quick reset, study tip, or daily plan.</p>
+                </div>
+
+                <div class="panel chat-panel">
+                    <div id="chatMessages" class="chat-messages">
+                        <div class="msg bot">Hi! I'm your FocusFlow helper. Ask me to prioritize your day, beat
+                            overwhelm, or suggest a quick break.</div>
+                    </div>
+                    <div class="quick-prompts">
+                        <button class="chip" data-prompt="I feel overwhelmed today">I feel overwhelmed</button>
+                        <button class="chip" data-prompt="Help me focus">Help me focus</button>
+                        <button class="chip" data-prompt="Check my progress">Check my progress</button>
+                    </div>
+                    <form id="chatForm" class="inline-form">
+                        <input type="text" id="chatInput" placeholder="Ask something simple..." required />
+                        <button type="submit" class="btn-gold">Send</button>
+                    </form>
+                </div>
+            </section>
+        </main>
+
+        <!-- Bottom Navigation -->
+        <nav class="bottom-nav">
+            <button class="nav-btn active" data-tab="home">Home</button>
+            <button class="nav-btn" data-tab="day">My Day</button>
+            <button class="nav-btn" data-tab="goals">Goals</button>
+            <button class="nav-btn" data-tab="insights">Insights</button>
+            <button class="nav-btn" data-tab="coach">Coach</button>
+        </nav>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+
+</html>
